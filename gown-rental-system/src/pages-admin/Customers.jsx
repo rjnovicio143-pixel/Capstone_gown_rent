@@ -9,7 +9,8 @@ import {
   MessageSquare, Download, RefreshCw, Layers, Crown, Edit3, Tag, Save, Package, ChevronDown, Check
 } from 'lucide-react';
 import Header from '../components/Header';
-import { moveToTrashById, purgeExpired } from '../utils/Trash';
+import { moveToTrashById, purgeExpired } from '../utils/trash';
+import { sendMail, sendMailQueue, mailReady, mailConfirmed, mailCancelled, mailPickup, mailReturn, mailOverdue, dayKey, addDays } from '../utils/mailer';
 import TrashModal, { TrashButton } from '../components/TrashModal';
 import { askConfirm, showAlert, DialogHost } from '../components/Dialogs';
 import '../styles/Customers.css';
@@ -194,6 +195,8 @@ const Customers = () => {
     addons: row.addons || [], swapCharges: row.swap_charges || 0,
     discount: row.discount || 0, discountNote: row.discount_note || '',
     cancelReason: row.cancel_reason || '',
+    mailCols: 'pickup_reminded_at' in row,   // false until email-reminders.sql was run
+    pickupReminded: row.pickup_reminded_at, returnReminded: row.return_reminded_at, overdueNotified: row.overdue_notified_at,
   });
 
   // ── FETCH ──
@@ -211,6 +214,32 @@ const Customers = () => {
   };
 
   useEffect(() => { purgeExpired(); fetchAll(); }, []);
+
+  // ── REMINDER E-MAILS: pick-up (1 day before), return (1 day before) and overdue. Each is sent only once. ──
+  const remindedRef = useRef(false);
+  useEffect(() => {
+    if (remindedRef.current || !customers.length || !mailReady()) return;
+    remindedRef.current = true;
+    (async () => {
+      const today = dayKey(), tomorrow = dayKey(addDays(1));
+      for (const b of customers) {
+        if (!b.gmail || !b.mailCols) continue;
+        const rate = numOr(b.penaltyRate, 500);
+        let kind = null;
+        if (b.returnStatus === 'reserved' && b.reservationDate && b.reservationDate >= today && b.reservationDate <= tomorrow && !b.pickupReminded) kind = 'pickup';
+        else if (b.returnStatus === 'claimed' && b.returnDate && b.returnDate >= today && b.returnDate <= tomorrow && !b.returnReminded) kind = 'return';
+        else if (b.returnStatus === 'claimed' && b.returnDate && b.returnDate < today && !b.overdueNotified) kind = 'overdue';
+        if (!kind) continue;
+        const msg = { pickup: mailPickup, return: mailReturn, overdue: mailOverdue }[kind]({ ...b, rate });
+        const res = await sendMail(msg);
+        if (!res.ok) continue;
+        const col = { pickup: 'pickup_reminded_at', return: 'return_reminded_at', overdue: 'overdue_notified_at' }[kind];
+        const { error } = await supabase.from('bookings').update({ [col]: new Date().toISOString() }).eq('id', b.id);
+        if (error) { console.error(error); break; }
+        await new Promise(r => setTimeout(r, 1100));
+      }
+    })();
+  }, [customers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reload the currently opened booking after an update
   const refreshSelected = async (id) => {
@@ -344,6 +373,11 @@ const Customers = () => {
       .from('gowns').select('stock').eq('id', gownId).single();
     if (error || !gown || Number(gown.stock) > 0) return 0;
 
+    // Remember who is losing the gown, so they can be told by e-mail
+    const { data: victims } = await supabase
+      .from('bookings').select('id, name, gmail, gown_name, reservation_date, return_date')
+      .eq('gown_id', gownId).eq('is_online_hold', true).eq('return_status', 'pending');
+
     const { data, error: updateError } = await supabase
       .from('bookings')
       .update({
@@ -357,6 +391,7 @@ const Customers = () => {
       .select('id');
 
     if (updateError) { console.error(updateError); return 0; }
+    sendMailQueue((victims || []).filter(v => v.gmail).map(v => mailCancelled({ name: v.name, gmail: v.gmail, gownName: v.gown_name })));
     return data?.length || 0;
   };
 
@@ -470,6 +505,9 @@ const Customers = () => {
     // A reserved booking takes the stock, so other online holds may have to be cancelled
     let cancelledHolds = 0;
     if (initialStatus === 'reserved') cancelledHolds = await cancelCompetingHolds(newCustomer.gownId);
+    if (initialStatus === 'reserved' && newCustomer.gmail) {
+      sendMail(mailConfirmed({ name: newCustomer.name, gmail: newCustomer.gmail, gownName: newCustomer.gownName, reservationDate: newCustomer.reservationDate, returnDate: newCustomer.returnDate, total, down, balance }));
+    }
 
     await logActivity('booking_created', `New booking: ${newCustomer.name} rented ${newCustomer.gownName}${discount > 0 ? ` (discount ₱${discount})` : ''}`);
     notifyCancelled(cancelledHolds);
@@ -786,6 +824,9 @@ const Customers = () => {
     }
 
     const cancelled = await cancelCompetingHolds(selectedBooking.gownId);
+    if (selectedBooking.gmail) {
+      sendMail(mailConfirmed({ name: selectedBooking.name, gmail: selectedBooking.gmail, gownName: selectedBooking.gownName, reservationDate: holdData.reservationDate, returnDate: holdData.returnDate, total, down: newDown, balance: total - newDown }));
+    }
     await logActivity(
       'hold_confirmed',
       `Hold confirmed for ${selectedBooking.name}${cancelled > 0 ? ` (${cancelled} other hold${cancelled === 1 ? '' : 's'} cancelled)` : ''}`

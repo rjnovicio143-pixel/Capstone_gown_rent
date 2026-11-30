@@ -3,7 +3,7 @@ import { Trash2, RotateCcw, X, Clock } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { askConfirm, showAlert } from './Dialogs';
 import { logActivity } from '../utils/activityLogger';
-import { purgeExpired, restoreEntry, deleteForever, countTrash, daysLeft, TRASH_DAYS } from '../utils/Trash';
+import { purgeExpired, restoreEntry, deleteForever, countTrash, daysLeft, TRASH_DAYS } from '../utils/trash';
 import '../styles/TrashModal.css';
 
 const KIND = {

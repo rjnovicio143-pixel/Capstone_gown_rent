@@ -9,7 +9,7 @@ import {
   MessageSquare, Download, RefreshCw, Layers, Crown, Edit3, Tag, Save, Package, ChevronDown, Check
 } from 'lucide-react';
 import Header from '../components/Header';
-import { moveToTrashById, purgeExpired } from '../utils/Trash';
+import { moveToTrash, purgeExpired } from "../utils/Trash";
 import { sendMail, sendMailQueue, mailReady, mailConfirmed, mailCancelled, mailPickup, mailReturn, mailOverdue, dayKey, addDays } from '../utils/mailer';
 import TrashModal, { TrashButton } from '../components/TrashModal';
 import { askConfirm, showAlert, DialogHost } from '../components/Dialogs';
@@ -90,7 +90,7 @@ function NoPenaltyToggle({ on, onChange }) {
       <span className="nopen-box" />
       <span className="nopen-text">
         <b>No penalty</b>
-        <small>{on ? 'Late tO cancel penalties are waived for this booking.' : 'Turn on to waive the late and cancel penalty (for friends / special cases).'}</small>
+        <small>{on ? 'Late and cancel penalties are waived for this booking.' : 'Turn on to waive the late and cancel penalty (for friends / special cases).'}</small>
       </span>
     </label>
   );

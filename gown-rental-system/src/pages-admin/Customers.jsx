@@ -80,7 +80,7 @@ function GownPicker({ gowns, value, onPick }) {
   );
 }
 
-/* ---------- NO PENALTY SWITCH ---------- */
+/* ---------- NO ENALTY SWITCH ---------- */
 // 0 is a real value here (= no penalty), so never use "|| 500"
 const numOr = (v, d) => (v === null || v === undefined || v === '' ? d : (Number.isFinite(Number(v)) ? Number(v) : d));
 function NoPenaltyToggle({ on, onChange }) {
@@ -90,7 +90,7 @@ function NoPenaltyToggle({ on, onChange }) {
       <span className="nopen-box" />
       <span className="nopen-text">
         <b>No penalty</b>
-        <small>{on ? 'Late and cancel penalties are waived for this booking.' : 'Turn on to waive the late and cancel penalty (for friends / special cases).'}</small>
+        <small>{on ? 'Late tO cancel penalties are waived for this booking.' : 'Turn on to waive the late and cancel penalty (for friends / special cases).'}</small>
       </span>
     </label>
   );

@@ -9,7 +9,7 @@ import {
   MessageSquare, Download, RefreshCw, Layers, Crown, Edit3, Tag, Save, Package, ChevronDown, Check
 } from 'lucide-react';
 import Header from '../components/Header';
-import { moveToTrashById, purgeExpired } from '../utils/trash';
+import { moveToTrashById, purgeExpired } from '../utils/Trash';
 import { sendMail, sendMailQueue, mailReady, mailConfirmed, mailCancelled, mailPickup, mailReturn, mailOverdue, dayKey, addDays } from '../utils/mailer';
 import TrashModal, { TrashButton } from '../components/TrashModal';
 import { askConfirm, showAlert, DialogHost } from '../components/Dialogs';
